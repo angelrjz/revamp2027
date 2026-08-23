@@ -1,17 +1,28 @@
-const CACHE='transformacion-2026-v2.7.0';
+const CACHE='transformacion-2026-v2.7.1';
 const ASSETS=['./','./index.html','./manifest.json','./icons/icon-192.png','./icons/icon-512.png','./icons/apple-touch-icon.png'];
 
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 
-function cleanTodayDashboard(html){
-  const headings=['Déficit energético','Actividad y recuperación','Cierre del día','Tu semana','Días de esta semana','Lectura semanal','Historial semana a semana'];
-  for(const heading of headings){
-    const escaped=heading.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-    const pattern=new RegExp('<div class="card">(?:(?!<div class="card">)[\\s\\S])*?<h2(?:[^>]*)>'+escaped+'<\\/h2>[\\s\\S]*?<\\/div>(?=\\s*<div class="card">|\\s*<\\/main>)','g');
-    html=html.replace(pattern,'');
-  }
-  return html;
+function simplifyInterface(html){
+  const css=`<style id="revamp-interface-cleanup">
+    /* HOY: mantener solo balance, selector/comidas y respaldo */
+    #today .card:has(#energyOut),
+    #today .card:has(#steps),
+    #today .card:has(#scores),
+    #today .card:has(#weekMetrics),
+    #today .card:has(#weekDays),
+    #today .card:has(#weekAdvice),
+    #today .card:has(#weekHistory){display:none!important;}
+
+    /* PROGRESO: eliminar la ventana completa de navegación */
+    .tab[data-page="progressPage"],
+    #progressPage{display:none!important;}
+
+    /* RECETAS: eliminar la primera sección Menú de la semana */
+    #recipesPage .card:has(#wmWeekGrid){display:none!important;}
+  </style>`;
+  return html.includes('revamp-interface-cleanup')?html:html.replace('</head>',css+'</head>');
 }
 
 self.addEventListener('fetch',e=>{
@@ -21,7 +32,7 @@ self.addEventListener('fetch',e=>{
     if(isDocument&&r.ok){
       const type=r.headers.get('content-type')||'';
       if(type.includes('text/html')){
-        const html=cleanTodayDashboard(await r.text());
+        const html=simplifyInterface(await r.text());
         const headers=new Headers(r.headers);
         headers.delete('content-length');
         const transformed=new Response(html,{status:r.status,statusText:r.statusText,headers});
