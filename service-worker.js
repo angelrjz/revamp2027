@@ -1,4 +1,4 @@
-const CACHE='transformacion-2026-v2.8.0';
+const CACHE='transformacion-2026-v2.9.0';
 const ASSETS=['./','./index.html','./manifest.json','./icons/icon-192.png','./icons/icon-512.png','./icons/apple-touch-icon.png'];
 
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));
@@ -11,6 +11,17 @@ function simplifyInterface(html){
     #recipesPage .card:has(#wmWeekGrid){display:none!important;}
   </style>`;
   if(!html.includes('revamp-interface-cleanup')) html=html.replace('</head>',css+'</head>');
+
+  /* Nutrición: nuevo objetivo del nutriólogo */
+  html=html.replace("const KEY='transformacion2026_v2', GOAL=1610, P_MIN=130, P_MAX=175;","const KEY='transformacion2026_v2', GOAL=1620, P_MIN=150, P_MAX=150;");
+  html=html.replaceAll('de 1,610 kcal','de 1,620 kcal');
+  html=html.replaceAll('1,610 kcal','1,620 kcal');
+  html=html.replaceAll('de 130–150 g','de 150 g');
+
+  /* Normaliza desayuno/comida/cena al objetivo por tiempo: 540 kcal · 50P · 49C · 16G.
+     Conserva los ingredientes/gramajes base del repo y muestra la diferencia de macros que hay que ajustar dentro de la misma receta. */
+  const nutritionPatch=`\nconst NUTRI_MEAL_TARGET={k:540,p:50,ch:49,f:16};\nRECIPES.forEach(r=>{\n  if(!['desayuno','comida','cena'].includes(r.c))return;\n  const base={k:r.k,p:r.p,ch:r.ch,f:r.f};\n  const dp=NUTRI_MEAL_TARGET.p-base.p, dc=NUTRI_MEAL_TARGET.ch-base.ch, df=NUTRI_MEAL_TARGET.f-base.f;\n  const fmt=n=>(n>0?'+':'')+n;\n  r.baseMacros=base;\n  r.i=r.i+' Ajuste al plan del nutriólogo sobre esta receta base: proteína '+fmt(dp)+' g, hidratos '+fmt(dc)+' g, lípidos '+fmt(df)+' g. Objetivo final por porción: 540 kcal · 50 g proteína · 49 g hidratos · 16 g lípidos.';\n  r.k=540; r.p=50; r.ch=49; r.f=16;\n});\n`;
+  if(!html.includes('NUTRI_MEAL_TARGET')) html=html.replace("const APP_VERSION=",nutritionPatch+"const APP_VERSION=");
 
   /* Rutina V3: seis funciones de brazos acordadas */
   html=html.replace("{id:'pull-supinated-curl',name:'Curl de bíceps supino con mancuerna',sets:3,reps:'6–9',muscle:'Bíceps',purpose:'Tensión principal',cue:'Codos quietos y fase negativa de 2–3 segundos.'}","{id:'pull-low-cable-curl',name:'Curl en polea baja',sets:3,reps:'8–12',muscle:'Bíceps',purpose:'Movimiento base',cue:'Codos quietos, supina fuerte y controla la fase negativa.',legacy:['Curl de bíceps supino con mancuerna']}");
